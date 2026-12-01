@@ -176,25 +176,44 @@ public class JSONParser {
 	}
 
 	private String readValueBody() {
-		StringBuilder sb = new StringBuilder(s.length() - ind);
+		int len = s.length();
+		int start = ind;
 
-		while (true) {
+		while (ind < len) {
+			char c = s.charAt(ind++);
+			if (c == '"')
+				return s.substring(start, ind - 1);
+
+			if (c == '\\') {
+				StringBuilder sb = new StringBuilder();
+				sb.append(s, start, ind - 1);
+				ind--;
+				return readValueBodyEscaped(sb);
+			}
+		}
+
+		throw new IllegalArgumentException("Unexpected value");
+	}
+
+	private String readValueBodyEscaped(StringBuilder sb) {
+		int len = s.length();
+
+		while (ind < len) {
 			char c = s.charAt(ind++);
 			if (c == '"')
 				return sb.toString();
 
 			if (c == '\\') {
-				if (ind >= s.length())
+				if (ind >= len)
 					throw new IllegalArgumentException("Unexpected value");
 
 				c = s.charAt(ind++);
 				if (c == 'u') {
-					if (ind + 4 >= s.length())
+					if (ind + 4 >= len)
 						throw new IllegalArgumentException("Unexpected value");
 
 					// read the xxxx
-					String sx = s.substring(ind, ind + 4);
-					sb.append((char) Integer.parseUnsignedInt(sx, 16));
+					sb.append((char) Integer.parseUnsignedInt(s, ind, ind + 4, 16));
 					ind += 4;
 				} else {
 					if (c == 't')
@@ -211,10 +230,9 @@ public class JSONParser {
 				}
 			} else
 				sb.append(c);
-
-			if (ind >= s.length())
-				throw new IllegalArgumentException("Unexpected value");
 		}
+
+		throw new IllegalArgumentException("Unexpected value");
 	}
 
 	private Object readUntilNextToken() {
